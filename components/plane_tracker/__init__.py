@@ -1,0 +1,97 @@
+import esphome.codegen as cg
+import esphome.config_validation as cv
+from esphome import automation
+from esphome.components import esp32
+from esphome.components.display import Display
+from esphome.components.font import Font
+from esphome.const import CONF_ID, CONF_DISPLAY_ID, CONF_LATITUDE, CONF_LONGITUDE
+
+DEPENDENCIES = ["network", "display", "font", "esp32"]
+AUTO_LOAD = ["json"]
+
+plane_tracker_ns = cg.esphome_ns.namespace("plane_tracker")
+PlaneTracker = plane_tracker_ns.class_("PlaneTracker", cg.PollingComponent)
+
+CONF_BASE_URL = "base_url"
+CONF_FONT_ID = "font_id"
+CONF_LARGE_FONT_ID = "large_font_id"
+CONF_MAX_ALTITUDE = "max_altitude"
+CONF_RADIUS = "radius"
+CONF_SHOW_DISTANCE = "show_distance"
+CONF_SHOW_ROUTE = "show_route"
+CONF_SHOW_RUNWAY = "show_runway"
+CONF_ON_PLANE_APPEARED = "on_plane_appeared"
+CONF_ON_PLANE_GONE = "on_plane_gone"
+
+
+def validate_http_url(value):
+    value = cv.url(value)
+    if not value.startswith(("http://", "https://")):
+        raise cv.Invalid("URL must start with 'http://' or 'https://'")
+    return value.rstrip("/")
+
+
+CONFIG_SCHEMA = cv.All(
+    cv.only_on_esp32,
+    cv.Schema(
+        {
+            cv.GenerateID(): cv.declare_id(PlaneTracker),
+            cv.GenerateID(CONF_DISPLAY_ID): cv.use_id(Display),
+            # Small text: the board's own font, e.g. Pixolletta
+            cv.Required(CONF_FONT_ID): cv.use_id(Font),
+            # Callsign, altitude and speed: Spleen 8x16 from fonts/spleen/
+            cv.Required(CONF_LARGE_FONT_ID): cv.use_id(Font),
+            # The transit-tracker-api server, e.g. http://api.example.com:3000
+            cv.Optional(CONF_BASE_URL): validate_http_url,
+            cv.Optional(CONF_LATITUDE): cv.float_range(min=-90, max=90),
+            cv.Optional(CONF_LONGITUDE): cv.float_range(min=-180, max=180),
+            # Max altitude in feet - when not set this defaults to the API's value
+            cv.Optional(CONF_MAX_ALTITUDE): cv.int_range(min=0, max=100000),
+            # Radius in nautical miles - when not set this defaults to the API's value
+            cv.Optional(CONF_RADIUS): cv.float_range(min=0.1, max=250),
+            cv.Optional(CONF_SHOW_DISTANCE, default=True): cv.boolean,
+            cv.Optional(CONF_SHOW_ROUTE, default=True): cv.boolean,
+            cv.Optional(CONF_SHOW_RUNWAY, default=True): cv.boolean,
+            cv.Optional(CONF_ON_PLANE_APPEARED): automation.validate_automation(
+                single=True
+            ),
+            cv.Optional(CONF_ON_PLANE_GONE): automation.validate_automation(
+                single=True
+            ),
+        }
+    ).extend(cv.polling_component_schema("5s")),
+)
+
+
+async def to_code(config):
+    var = cg.new_Pvariable(config[CONF_ID])
+    await cg.register_component(var, config)
+
+    cg.add(var.set_display(await cg.get_variable(config[CONF_DISPLAY_ID])))
+    cg.add(var.set_font(await cg.get_variable(config[CONF_FONT_ID])))
+    cg.add(var.set_large_font(await cg.get_variable(config[CONF_LARGE_FONT_ID])))
+
+    if CONF_BASE_URL in config:
+        cg.add(var.set_base_url(config[CONF_BASE_URL]))
+    if CONF_LATITUDE in config and CONF_LONGITUDE in config:
+        cg.add(var.set_location(config[CONF_LATITUDE], config[CONF_LONGITUDE]))
+    if CONF_MAX_ALTITUDE in config:
+        cg.add(var.set_max_altitude(config[CONF_MAX_ALTITUDE]))
+    if CONF_RADIUS in config:
+        cg.add(var.set_radius(config[CONF_RADIUS]))
+
+    cg.add(var.set_show_distance(config[CONF_SHOW_DISTANCE]))
+    cg.add(var.set_show_route(config[CONF_SHOW_ROUTE]))
+    cg.add(var.set_show_runway(config[CONF_SHOW_RUNWAY]))
+
+    if CONF_ON_PLANE_APPEARED in config:
+        await automation.build_automation(
+            var.get_plane_appeared_trigger(), [], config[CONF_ON_PLANE_APPEARED]
+        )
+    if CONF_ON_PLANE_GONE in config:
+        await automation.build_automation(
+            var.get_plane_gone_trigger(), [], config[CONF_ON_PLANE_GONE]
+        )
+
+    # Lets the API be reached over https
+    esp32.add_idf_sdkconfig_option("CONFIG_MBEDTLS_CERTIFICATE_BUNDLE", True)
