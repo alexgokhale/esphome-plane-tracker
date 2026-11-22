@@ -84,6 +84,9 @@ void PlaneTracker::dump_config() {
   if (this->radius_.has_value()) {
     ESP_LOGCONFIG(TAG, "  Radius: %.1f nm", *this->radius_);
   }
+  for (const auto &zone : this->zones_) {
+    ESP_LOGCONFIG(TAG, "  Zone: below %d ft within %.1f nm", zone.first, zone.second);
+  }
   LOG_UPDATE_INTERVAL(this);
 }
 
@@ -116,6 +119,11 @@ void PlaneTracker::set_radius(float nautical_miles) {
   this->radius_ = nautical_miles;
 }
 
+void PlaneTracker::add_zone(int max_altitude_feet, float radius_nautical_miles) {
+  std::lock_guard<std::mutex> lock(this->settings_mutex_);
+  this->zones_.emplace_back(max_altitude_feet, radius_nautical_miles);
+}
+
 void PlaneTracker::fetch_task_(void *arg) {
   auto *self = static_cast<PlaneTracker *>(arg);
   while (true) {
@@ -137,6 +145,12 @@ std::string PlaneTracker::build_url_() {
   }
   if (this->radius_.has_value()) {
     url += str_sprintf("&radius=%.1f", *this->radius_);
+  }
+  if (!this->zones_.empty()) {
+    url += "&zones=";
+    for (size_t i = 0; i < this->zones_.size(); i++) {
+      url += str_sprintf("%s%d:%.1f", i == 0 ? "" : ",", this->zones_[i].first, this->zones_[i].second);
+    }
   }
   return url;
 }

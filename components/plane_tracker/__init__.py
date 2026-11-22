@@ -17,6 +17,7 @@ CONF_FONT_ID = "font_id"
 CONF_LARGE_FONT_ID = "large_font_id"
 CONF_MAX_ALTITUDE = "max_altitude"
 CONF_RADIUS = "radius"
+CONF_ZONES = "zones"
 CONF_SHOW_DISTANCE = "show_distance"
 CONF_SHOW_ROUTE = "show_route"
 CONF_SHOW_RUNWAY = "show_runway"
@@ -49,6 +50,22 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_MAX_ALTITUDE): cv.int_range(min=0, max=100000),
             # Radius in nautical miles - when not set this defaults to the API's value
             cv.Optional(CONF_RADIUS): cv.float_range(min=0.1, max=250),
+            # Several altitude and radius pairs.
+            cv.Optional(CONF_ZONES): cv.All(
+                cv.ensure_list(
+                    cv.Schema(
+                        {
+                            cv.Required(CONF_MAX_ALTITUDE): cv.int_range(
+                                min=0, max=100000
+                            ),
+                            cv.Required(CONF_RADIUS): cv.float_range(
+                                min=0.1, max=250
+                            ),
+                        }
+                    )
+                ),
+                cv.Length(min=1, max=10),
+            ),
             cv.Optional(CONF_SHOW_DISTANCE, default=True): cv.boolean,
             cv.Optional(CONF_SHOW_ROUTE, default=True): cv.boolean,
             cv.Optional(CONF_SHOW_RUNWAY, default=True): cv.boolean,
@@ -59,7 +76,9 @@ CONFIG_SCHEMA = cv.All(
                 single=True
             ),
         }
-    ).extend(cv.polling_component_schema("5s")),
+    ).extend(cv.polling_component_schema("15s")),
+    cv.has_at_most_one_key(CONF_ZONES, CONF_MAX_ALTITUDE),
+    cv.has_at_most_one_key(CONF_ZONES, CONF_RADIUS),
 )
 
 
@@ -79,6 +98,8 @@ async def to_code(config):
         cg.add(var.set_max_altitude(config[CONF_MAX_ALTITUDE]))
     if CONF_RADIUS in config:
         cg.add(var.set_radius(config[CONF_RADIUS]))
+    for zone in config.get(CONF_ZONES, []):
+        cg.add(var.add_zone(zone[CONF_MAX_ALTITUDE], zone[CONF_RADIUS]))
 
     cg.add(var.set_show_distance(config[CONF_SHOW_DISTANCE]))
     cg.add(var.set_show_route(config[CONF_SHOW_ROUTE]))
@@ -95,3 +116,5 @@ async def to_code(config):
 
     # Lets the API be reached over https
     esp32.add_idf_sdkconfig_option("CONFIG_MBEDTLS_CERTIFICATE_BUNDLE", True)
+    esp32.include_builtin_idf_component("esp_http_client")
+    esp32.include_builtin_idf_component("esp-tls")

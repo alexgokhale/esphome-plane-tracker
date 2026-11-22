@@ -3,6 +3,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
@@ -51,6 +52,7 @@ class PlaneTracker : public PollingComponent {
   void set_location(float latitude, float longitude);
   void set_max_altitude(int feet);
   void set_radius(float nautical_miles);
+  void add_zone(int max_altitude_feet, float radius_nautical_miles);
 
   void set_show_distance(bool show) { this->show_distance_ = show; }
   void set_show_route(bool show) { this->show_route_ = show; }
@@ -76,6 +78,7 @@ class PlaneTracker : public PollingComponent {
   std::optional<float> longitude_;
   std::optional<int> max_altitude_;
   std::optional<float> radius_;
+  std::vector<std::pair<int, float>> zones_;
 
   bool show_distance_{true};
   bool show_route_{true};

@@ -47,8 +47,9 @@ plane_tracker:
 | `large_font_id`                              | -       | Font for the callsign, altitude and speed                                               |
 | `max_altitude`                               | 15000ft | Ignore planes above this, in feet                                                       |
 | `radius`                                     | 10nm    | How far out to look for planes                                                          |
+| `zones`                                      | -       | Several `max_altitude` and `radius` pairs                                               |
 | `show_distance`, `show_route`, `show_runway` | `true`  | Which details to show                                                                   |
-| `update_interval`                            | `5s`    | How often to fetch new data                                                             |
+| `update_interval`                            | `15s`   | How often to fetch new data. Much faster and adsb.lol may rate-limit the API            |
 | `on_plane_appeared`, `on_plane_gone`         | -       | Actions to run when a plane comes into range or leaves it, e.g. switching display pages |
 
 The location, altitude and radius can also be changed while running with `set_location()`, `set_max_altitude()` and
