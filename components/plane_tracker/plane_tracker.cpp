@@ -47,14 +47,17 @@ static bool parse_hex_color(const char *str, Color &out) {
 }
 
 void PlaneTracker::setup() {
-  xTaskCreate(&PlaneTracker::fetch_task_, "plane_tracker", 8192, this, 1,
-              &this->fetch_task_handle_);
+  if (!this->task_.create(&PlaneTracker::fetch_task_, "plane_tracker", 8192, this, 1, this->task_stack_in_psram_)) {
+    ESP_LOGE(TAG, "Couldn't start the fetch task");
+    this->mark_failed();
+    return;
+  }
 }
 
 void PlaneTracker::update() {
   // Wake the fetch task
-  if (this->fetch_task_handle_ != nullptr) {
-    xTaskNotifyGive(this->fetch_task_handle_);
+  if (this->task_.is_created()) {
+    xTaskNotifyGive(this->task_.get_handle());
   }
 }
 

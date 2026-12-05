@@ -1,10 +1,11 @@
 import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome import automation
-from esphome.components import esp32
+from esphome.components import esp32, psram
 from esphome.components.display import Display
 from esphome.components.font import Font
 from esphome.const import CONF_ID, CONF_DISPLAY_ID, CONF_LATITUDE, CONF_LONGITUDE
+from esphome.const import CONF_TASK_STACK_IN_PSRAM
 
 DEPENDENCIES = ["network", "display", "font", "esp32"]
 AUTO_LOAD = ["json"]
@@ -37,6 +38,7 @@ CONFIG_SCHEMA = cv.All(
     cv.Schema(
         {
             cv.GenerateID(): cv.declare_id(PlaneTracker),
+            cv.Optional(CONF_TASK_STACK_IN_PSRAM): psram.validate_task_stack_in_psram,
             cv.GenerateID(CONF_DISPLAY_ID): cv.use_id(Display),
             # Small text: the board's own font, e.g. Pixolletta
             cv.Required(CONF_FONT_ID): cv.use_id(Font),
@@ -85,6 +87,10 @@ CONFIG_SCHEMA = cv.All(
 async def to_code(config):
     var = cg.new_Pvariable(config[CONF_ID])
     await cg.register_component(var, config)
+
+    if config.get(CONF_TASK_STACK_IN_PSRAM):
+        cg.add(var.set_task_stack_in_psram(True))
+        psram.request_external_task_stack()
 
     cg.add(var.set_display(await cg.get_variable(config[CONF_DISPLAY_ID])))
     cg.add(var.set_font(await cg.get_variable(config[CONF_FONT_ID])))

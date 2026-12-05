@@ -10,6 +10,7 @@
 
 #include "esphome/core/automation.h"
 #include "esphome/core/component.h"
+#include "esphome/core/static_task.h"
 #include "esphome/components/display/display.h"
 #include "esphome/components/font/font.h"
 
@@ -61,6 +62,8 @@ class PlaneTracker : public PollingComponent {
   Trigger<> *get_plane_appeared_trigger() { return &this->plane_appeared_trigger_; }
   Trigger<> *get_plane_gone_trigger() { return &this->plane_gone_trigger_; }
 
+  void set_task_stack_in_psram(bool psram) { this->task_stack_in_psram_ = psram; }
+
  protected:
   static void fetch_task_(void *arg);
   void fetch_();
@@ -90,7 +93,8 @@ class PlaneTracker : public PollingComponent {
 
   bool had_plane_{false};
 
-  TaskHandle_t fetch_task_handle_{nullptr};
+  StaticTask task_;
+  bool task_stack_in_psram_{false};
 
   Trigger<> plane_appeared_trigger_;
   Trigger<> plane_gone_trigger_;
